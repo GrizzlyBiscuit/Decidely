@@ -43,13 +43,14 @@ const REPORT = {
       url: "https://example.com",
       verdict: "TRY — sandboxed pilot",
       what: "What it is, plain English first.",
-      diff: "How it compares to what the user already runs: duplicates / replaces / complements, adoption cost.",
+      incumbent: "The user's current match for this job, found and inspected by the agent from authorized context/files/tools — name it, give the evidence and confidence. Or: No incumbent found (sources checked: …).",
+      diff: "Link vs incumbent: duplicates / replaces / complements, where each wins/loses, switching and adoption cost.",
       risks: "Risks and gotchas.",
       recommendation: "Concrete next step.",
       actions: [
-        { label: "Pilot it sandboxed", desc: "Isolated trial with a success test; nothing touches the real stack." },
+        { label: "Pilot alongside current", desc: "Isolated trial next to the incumbent with a success test; nothing touches your current setup." },
         { label: "Watch it", desc: "No action now; re-check at next release." },
-        { label: "Skip it", desc: "Not worth it; reason recorded on the card." }
+        { label: "Keep current, skip it", desc: "The incumbent stays; reason recorded on the card." }
       ]
     }
   ]
@@ -83,7 +84,7 @@ function countAnswered(report, picks){
 /* CORE END */
 
 REPORT.items = (Array.isArray(REPORT.items) ? REPORT.items : []).map(it => Object.assign(
-  { name:'(unnamed)', url:'', verdict:'', what:'', diff:'', risks:'', recommendation:'', actions:[] }, it,
+  { name:'(unnamed)', url:'', verdict:'', what:'', incumbent:'', diff:'', risks:'', recommendation:'', actions:[] }, it,
   { actions: Array.isArray(it && it.actions) ? it.actions : [] }));
 // Key includes a fingerprint of the item URLs so two decks that share a
 // title/date never inherit each other's picks.
@@ -109,7 +110,8 @@ REPORT.items.forEach((item, i) => {
     ? '<p><a href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">' + esc(link) + '</a></p>'
     : '<p>' + esc(item.url) + '</p>';
   html += '<h3>What it is</h3><p>' + esc(item.what) + '</p>';
-  html += '<h3>Diff vs your stack</h3><p>' + esc(item.diff) + '</p>';
+  html += '<h3>Your current match</h3><p>' + esc(item.incumbent || 'No incumbent recorded.') + '</p>';
+  html += '<h3>Diff vs your current match</h3><p>' + esc(item.diff) + '</p>';
   html += '<h3>Risks</h3><p>' + esc(item.risks) + '</p>';
   html += '<h3>Recommendation</h3><p>' + esc(item.recommendation) + '</p>';
   html += '<div class="pick"><strong>Your call</strong>';

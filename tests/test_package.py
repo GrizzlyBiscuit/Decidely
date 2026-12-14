@@ -28,8 +28,27 @@ class PackageTest(unittest.TestCase):
     def test_starter_mechanics(self):
         html = read("starter.html")
         for needle in ['id="add"', 'id="generate"', 'id="copy"', 'id="notes"',
-                       'id="stack"', "decidely-request.md", "CORE START"]:
+                       "decidely-request.md", "CORE START"]:
             self.assertIn(needle, html)
+
+    def test_no_stack_homework_agent_finds_incumbent(self):
+        # Regression: the user never describes their stack. The agent must
+        # inspect existing possible matches itself and diff against them.
+        starter = read("starter.html")
+        self.assertNotIn('id="stack"', starter)
+        self.assertNotIn("What you already run", starter)
+        self.assertIn("No stack homework", starter)
+        for rel in ["starter.html", "SKILL.md", "README.md",
+                    "templates/runbook.md", "examples/example-request.md"]:
+            text = read(rel)
+            self.assertIn("incumbent", text.lower(), rel)
+            self.assertNotIn("diff-stack", text, rel)
+            self.assertNotIn('"stack":', text, rel)
+        skill = read("SKILL.md")
+        self.assertIn("Find the incumbent yourself", skill)
+        self.assertIn("no incumbent found", skill)
+        self.assertIn("Your current match", read("templates/report.html"))
+        self.assertIn('"incumbent":', read("examples/example-report.html"))
 
     def test_report_mechanics(self):
         html = read("templates/report.html")
