@@ -115,6 +115,21 @@ class PackageTest(unittest.TestCase):
         self.assertEqual(strip_report(read("templates/report.html")),
                          strip_report(read("examples/example-report.html")))
 
+    def test_copy_fallback_chain(self):
+        # Regression: Copy was a dead button on mobile file:// / content://
+        # where navigator.clipboard does not exist. Every surface must carry
+        # clipboard -> textarea+execCommand -> selected text + download.
+        for rel in ["starter.html", "templates/report.html",
+                    "examples/example-report.html"]:
+            html = read(rel)
+            for needle in ["async function copyText", "execCommand('copy')",
+                           "isSecureContext", 'id="copy-fallback"',
+                           "downloadText("]:
+                self.assertIn(needle, html, f"{needle} in {rel}")
+        for rel in ["starter.html", "templates/runbook.md",
+                    "examples/example-request.md", "SKILL.md"]:
+            self.assertIn("execCommand", read(rel), rel)
+
     def test_generated_files_gitignored(self):
         gi = read(".gitignore")
         self.assertIn("decidely-request.md", gi)

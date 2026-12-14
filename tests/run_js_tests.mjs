@@ -12,13 +12,13 @@ const starter = (() => {
   const html = readFileSync(join(root, 'starter.html'), 'utf8');
   const m = html.match(/\/\* CORE START[\s\S]*?\*\/([\s\S]*?)\/\* CORE END \*\//);
   assert.ok(m, 'starter.html has a CORE block');
-  return new Function(m[1] + '; return { normalizeUrl, collectItems, buildRunbookMarkdown };')();
+  return new Function(m[1] + '; return { normalizeUrl, collectItems, buildRunbookMarkdown, copyText, downloadText };')();
 })();
 const report = (() => {
   const html = readFileSync(join(root, 'templates/report.html'), 'utf8');
   const m = html.match(/\/\* CORE START[\s\S]*?\*\/([\s\S]*?)\/\* CORE END \*\//);
   assert.ok(m, 'templates/report.html has a CORE block');
-  return new Function(m[1] + '; return { buildAnswersMarkdown, countAnswered, safeUrl };')();
+  return new Function(m[1] + '; return { buildAnswersMarkdown, countAnswered, safeUrl, copyText, downloadText };')();
 })();
 
 let passed = 0;
@@ -131,6 +131,74 @@ check('answers: item text cannot inject fake picks', () => {
   assert.ok(!md.includes('\n- My pick: hacked'));
   assert.ok(!md.includes('\n## 2. Fake'));
   assert.match(md, /My pick: UNANSWERED/);
+});
+
+
+// Copy/download fallbacks: the mobile file:// dead-button regression.
+function mockDoc(execResult){
+  const els = [];
+  const doc = { activeElement: null, execCalls: [],
+    body: { appendChild(el){ el.attached = true; } },
+    createElement(tag){
+      const el = { tag, value:'', style:{}, attrs:{}, attached:false, removed:false, clicked:false,
+        setAttribute(k,v){ this.attrs[k]=v; }, focus(){ doc.activeElement = this; },
+        select(){ this.selected = true; }, setSelectionRange(a,b){ this.range=[a,b]; },
+        click(){ this.clicked = true; }, remove(){ this.removed = true; } };
+      els.push(el); return el;
+    },
+    execCommand(cmd){ doc.execCalls.push(cmd); return execResult; } };
+  return { doc, els };
+}
+async function acheck(name, fn){ await fn(); passed++; console.log('ok -', name); }
+
+await acheck('copyText: insecure file context uses execCommand, never clipboard', async () => {
+  const { doc, els } = mockDoc(true);
+  let clipboardTouched = false;
+  const method = await report.copyText('answers md', {
+    isSecureContext: false, document: doc,
+    navigator: { clipboard: { writeText: async () => { clipboardTouched = true; } } } });
+  assert.equal(method, 'execCommand');
+  assert.equal(clipboardTouched, false);
+  assert.deepEqual(doc.execCalls, ['copy']);
+  assert.equal(els[0].value, 'answers md');
+  assert.equal(els[0].selected, true);
+  assert.deepEqual(els[0].range, [0, 10]);
+  assert.equal(els[0].removed, true);
+});
+
+await acheck('copyText: no Clipboard API at all (content://) still copies', async () => {
+  const { doc } = mockDoc(true);
+  assert.equal(await starter.copyText('runbook', { isSecureContext: false, document: doc, navigator: {} }),
+               'execCommand');
+});
+
+await acheck('copyText: secure context clipboard first, execCommand on reject', async () => {
+  const ok = mockDoc(true);
+  assert.equal(await report.copyText('x', { isSecureContext: true, document: ok.doc,
+    navigator: { clipboard: { writeText: async () => {} } } }), 'clipboard');
+  assert.deepEqual(ok.doc.execCalls, []);
+  const rej = mockDoc(true);
+  assert.equal(await report.copyText('x', { isSecureContext: true, document: rej.doc,
+    navigator: { clipboard: { writeText: async () => { throw new Error('denied'); } } } }),
+    'execCommand');
+});
+
+await acheck('copyText: both paths blocked returns null for download fallback', async () => {
+  const { doc } = mockDoc(false);
+  assert.equal(await report.copyText('x', { isSecureContext: false, document: doc, navigator: {} }), null);
+});
+
+await acheck('downloadText: blob URL, data-URI fallback when blob refused', async () => {
+  const a = mockDoc(true);
+  assert.equal(report.downloadText('decidely-answers.md', 'md body', {
+    document: a.doc, Blob: class {}, URL: { createObjectURL: () => 'blob:fake', revokeObjectURL: () => {} } }), true);
+  assert.equal(a.els[0].href, 'blob:fake');
+  assert.equal(a.els[0].download, 'decidely-answers.md');
+  assert.equal(a.els[0].clicked, true);
+  const b = mockDoc(true);
+  assert.equal(report.downloadText('decidely-answers.md', 'a b#c', {
+    document: b.doc, Blob: class {}, URL: { createObjectURL: () => { throw new Error('no blob'); } } }), true);
+  assert.equal(b.els[0].href, 'data:text/markdown;charset=utf-8,a%20b%23c');
 });
 
 console.log('\n' + passed + ' JS checks passed');

@@ -18,7 +18,7 @@
   button{padding:13px 20px;border-radius:11px;border:0;background:var(--accent);color:#1a1200;font-weight:750;cursor:pointer;font-size:1rem}
   button.secondary{background:#26262f;color:var(--text);border:1px solid var(--line)}
   .bar{position:sticky;bottom:0;background:rgba(16,16,20,.94);padding:14px 0;display:flex;gap:10px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--line)}
-  #status{color:var(--accent2)} table{width:100%;border-collapse:collapse} td,th{border-bottom:1px solid var(--line);padding:8px;text-align:left}
+  #status{color:var(--accent2)} #copy-fallback{display:none;width:100%;min-height:180px;margin:14px 0;font-size:16px} table{width:100%;border-collapse:collapse} td,th{border-bottom:1px solid var(--line);padding:8px;text-align:left}
 </style>
 </head>
 <body>
@@ -114,6 +114,63 @@ function buildAnswersMarkdown(report, picks){
 function countAnswered(report, picks){
   return report.items.filter((_, i) => picks[i] && picks[i].choice).length;
 }
+
+// Copy that survives mobile + file:// / content:// pages, where the async
+// Clipboard API is absent (insecure context) — the classic dead Copy button.
+// Order: insecure context -> legacy textarea+execCommand FIRST, synchronously
+// inside the tap (awaiting a doomed clipboard call can spend the user
+// gesture execCommand needs); secure context -> Clipboard API, then legacy.
+// Returns 'clipboard', 'execCommand', or null (caller shows the text selected
+// and downloads the .md instead — never a dead end).
+async function copyText(text, env){
+  const nav = (env && env.navigator) || (typeof navigator !== 'undefined' ? navigator : null);
+  const doc = (env && env.document) || (typeof document !== 'undefined' ? document : null);
+  const secure = env && 'isSecureContext' in env ? env.isSecureContext
+    : (typeof window !== 'undefined' ? !!window.isSecureContext : false);
+  const legacyCopy = () => {
+    if(!doc || !doc.body || typeof doc.execCommand !== 'function') return false;
+    const ta = doc.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.setAttribute('aria-hidden', 'true');
+    // Visible-enough for mobile selection (display:none cannot be selected),
+    // 16px so iOS does not zoom the page on focus.
+    ta.style.cssText = 'position:fixed;top:0;left:0;width:2px;height:2px;padding:0;border:0;opacity:0.01;font-size:16px';
+    doc.body.appendChild(ta);
+    const prev = doc.activeElement;
+    try { ta.focus({ preventScroll:true }); } catch(e){ try { ta.focus(); } catch(_){} }
+    try { ta.select(); } catch(e){}
+    try { ta.setSelectionRange(0, ta.value.length); } catch(e){}
+    let ok = false;
+    try { ok = !!doc.execCommand('copy'); } catch(e){ ok = false; }
+    ta.remove();
+    if(prev && prev !== ta && typeof prev.focus === 'function')
+      try { prev.focus({ preventScroll:true }); } catch(e){}
+    return ok;
+  };
+  if(!secure || !nav || !nav.clipboard || typeof nav.clipboard.writeText !== 'function')
+    return legacyCopy() ? 'execCommand' : null;
+  try { await nav.clipboard.writeText(text); return 'clipboard'; }
+  catch(e){ return legacyCopy() ? 'execCommand' : null; }
+}
+// Download with a data-URI fallback for contexts where blob URLs are refused.
+function downloadText(filename, text, env){
+  const doc = (env && env.document) || (typeof document !== 'undefined' ? document : null);
+  const urlApi = (env && env.URL) || (typeof URL !== 'undefined' ? URL : null);
+  const BlobCtor = (env && env.Blob) || (typeof Blob !== 'undefined' ? Blob : null);
+  if(!doc || !doc.body) return false;
+  try {
+    const a = doc.createElement('a');
+    let href = null;
+    try { href = urlApi.createObjectURL(new BlobCtor([text], { type:'text/markdown;charset=utf-8' })); }
+    catch(e){ href = 'data:text/markdown;charset=utf-8,' + encodeURIComponent(text); }
+    a.href = href; a.download = filename; a.style.display = 'none';
+    doc.body.appendChild(a); a.click(); a.remove();
+    if(href.indexOf('blob:') === 0 && urlApi.revokeObjectURL)
+      setTimeout(() => { try { urlApi.revokeObjectURL(href); } catch(e){} }, 4000);
+    return true;
+  } catch(e){ return false; }
+}
 /* CORE END */
 
 REPORT.items = (Array.isArray(REPORT.items) ? REPORT.items : []).map(it => Object.assign(
@@ -159,7 +216,8 @@ REPORT.items.forEach((item, i) => {
 html += '<div class="bar"><button id="copy">Copy my answers</button>' +
         '<button id="download" class="secondary">Download answers (.md)</button>' +
         '<button id="clear" class="secondary">Clear picks</button>' +
-        '<span id="progress"></span><span id="status" role="status"></span></div>';
+        '<span id="progress"></span><span id="status" role="status"></span></div>' +
+        '<textarea id="copy-fallback" readonly aria-label="Your answers — select all and copy"></textarea>';
 app.innerHTML = html;
 
 function refreshProgress(){
@@ -168,14 +226,7 @@ function refreshProgress(){
 }
 REPORT.items.forEach((item, i) => {
   document.querySelectorAll('input[name="pick-' + i + '"]').forEach(r => {
-    r.onchange = () => { picks[i] = Object.assign({}, picks[i], { choice: r.value }); save(); document.getElementById('clear').onclick = () => {
-  picks = {}; save();
-  document.querySelectorAll('input[type="radio"]').forEach(r => { r.checked = false; });
-  document.querySelectorAll('.writein').forEach(w => { w.value = ''; });
-  refreshProgress();
-  document.getElementById('status').textContent = 'Picks cleared.';
-};
-refreshProgress(); };
+    r.onchange = () => { picks[i] = Object.assign({}, picks[i], { choice: r.value }); save(); refreshProgress(); };
   });
 });
 document.querySelectorAll('.writein').forEach(w => {
@@ -187,22 +238,44 @@ document.getElementById('search').oninput = e => {
     c.style.display = c.dataset.name.includes(q) || c.textContent.toLowerCase().includes(q) ? '' : 'none';
   });
 };
+function showAnswersFallback(md){
+  const ta = document.getElementById('copy-fallback');
+  ta.value = md; ta.style.display = 'block';
+  try { ta.focus({ preventScroll:false }); } catch(e){ try { ta.focus(); } catch(_){} }
+  try { ta.select(); ta.setSelectionRange(0, ta.value.length); } catch(e){}
+  ta.scrollIntoView({ block:'nearest' });
+}
+document.getElementById('clear').onclick = () => {
+  picks = {}; save();
+  document.querySelectorAll('input[type="radio"]').forEach(r => { r.checked = false; });
+  document.querySelectorAll('.writein').forEach(w => { w.value = ''; });
+  refreshProgress();
+  document.getElementById('status').textContent = 'Picks cleared.';
+};
 document.getElementById('copy').onclick = async () => {
   const md = buildAnswersMarkdown(REPORT, picks);
   const unanswered = REPORT.items.length - countAnswered(REPORT, picks);
-  try {
-    await navigator.clipboard.writeText(md);
-    document.getElementById('status').textContent =
-      'Copied — paste back to your agent.' + (unanswered ? ' (' + unanswered + ' unanswered, marked UNANSWERED)' : '');
-  } catch(e){
-    document.getElementById('status').textContent = 'Clipboard blocked — use Download answers instead.';
+  const note = unanswered ? ' (' + unanswered + ' unanswered, marked UNANSWERED)' : '';
+  const method = await copyText(md);
+  if(method){
+    document.getElementById('status').textContent = 'Copied — paste back to your agent.' + note;
+    return;
   }
+  // Both clipboard paths blocked: hand over the file AND the selected text.
+  const downloaded = downloadText('decidely-answers.md', md);
+  showAnswersFallback(md);
+  document.getElementById('status').textContent = (downloaded
+    ? 'Clipboard blocked here — answers downloaded as decidely-answers.md and shown below selected for manual copy.'
+    : 'Clipboard blocked here — answers shown below, selected: long-press or Ctrl+C to copy.') + note;
 };
 document.getElementById('download').onclick = () => {
-  const blob = new Blob([buildAnswersMarkdown(REPORT, picks)], { type:'text/markdown' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = 'decidely-answers.md'; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  const md = buildAnswersMarkdown(REPORT, picks);
+  if(downloadText('decidely-answers.md', md)){
+    document.getElementById('status').textContent = 'Downloaded decidely-answers.md — hand it to your agent.';
+  } else {
+    showAnswersFallback(md);
+    document.getElementById('status').textContent = 'Download blocked here — answers shown below, selected: long-press or Ctrl+C to copy.';
+  }
 };
 refreshProgress();
 </script>
