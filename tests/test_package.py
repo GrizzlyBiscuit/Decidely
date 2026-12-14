@@ -79,5 +79,28 @@ class PackageTest(unittest.TestCase):
                 )
 
 
+    def test_html_hardening(self):
+        for rel in ["starter.html", "templates/report.html",
+                    "examples/example-report.html"]:
+            html = read(rel)
+            self.assertIn("Content-Security-Policy", html, rel)
+            self.assertIn("default-src 'none'", html, rel)
+            # No external resources: self-contained means self-contained.
+            self.assertIsNone(re.search(r'<(script|link|img)[^>]+(src|href)=["\']https?://', html), rel)
+            self.assertNotIn("eval(", html, rel)
+
+    def test_example_deck_code_matches_template(self):
+        # Example may differ only in its REPORT object, never in mechanics.
+        def strip_report(html):
+            return re.sub(r"const REPORT = \{.*?\n\};", "REPORT", html, flags=re.S)
+        self.assertEqual(strip_report(read("templates/report.html")),
+                         strip_report(read("examples/example-report.html")))
+
+    def test_generated_files_gitignored(self):
+        gi = read(".gitignore")
+        self.assertIn("decidely-request.md", gi)
+        self.assertIn("decidely-answers.md", gi)
+
+
 if __name__ == "__main__":
     unittest.main()

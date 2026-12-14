@@ -26,9 +26,9 @@ Copy this folder (or at least `SKILL.md`, `starter.html`, and `templates/`) wher
 
 - **Computer:** any modern Windows, macOS, Linux, or mobile browser. The starter and deck are single HTML files with no build step, server, account, or network dependency.
 - **Agent:** any assistant that can read Markdown and research links. Filesystem access helps it save the deck; code-inspection tools help with repositories, but neither is required for the basic flow. If an agent cannot browse or inspect code, it should say so on the affected cards instead of guessing.
-- **Data:** form inputs stay in the browser until you download or copy the generated Markdown. Deck picks use browser local storage when available; the download-answers button is the fallback.
+- **Data:** form inputs stay in the browser until you download or copy the generated Markdown; the starter autosaves a draft in browser local storage (Clear draft wipes it) and deck picks persist the same way (Clear picks wipes them), with download-answers as the fallback. The generated Markdown contains your stack and notes, so hand it only to an agent you trust with them, and never paste passwords or tokens into it — credentials embedded in URLs are stripped automatically.
 
-Then say *"decidely"* (the agent hands you the starter), or hand it a filled request, or just drop links and ask it to deck them.
+Then invoke it the way your agent invokes skills — `/decidely` or just "decidely" (the agent hands you the starter) — or hand it a filled request, or drop links and ask for them to be evaluated.
 
 ## What's in here
 
