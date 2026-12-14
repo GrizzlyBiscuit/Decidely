@@ -55,14 +55,14 @@ check('collectItems dedupes, skips blanks, reports invalid rows', () => {
 check('buildRunbookMarkdown carries inputs, runbook, and JSON', () => {
   const md = starter.buildRunbookMarkdown({
     title: 'Memory tools',
-    items: [{ url: 'https://github.com/a/b', why: 'replace mem0?' }],
-    stack: 'Hermes + plain Markdown files',
+    items: [{ url: 'https://github.com/a/b', why: 'replace my current notes app?' }],
+    stack: 'A laptop, a notes app, and Markdown files',
     notes: 'Very interested. Inspect only.',
     wants: ['description', 'inspect-code', 'diff-stack', 'actions'],
   });
   assert.match(md, /^# Memory tools/m);
-  assert.match(md, /1\. https:\/\/github\.com\/a\/b — replace mem0\?/);
-  assert.match(md, /Hermes \+ plain Markdown files/);
+  assert.match(md, /1\. https:\/\/github\.com\/a\/b — replace my current notes app\?/);
+  assert.match(md, /A laptop, a notes app, and Markdown files/);
   assert.match(md, /Very interested\. Inspect only\./);
   assert.match(md, /Agent runbook — follow exactly/);
   assert.match(md, /Do NOT execute untrusted code/);

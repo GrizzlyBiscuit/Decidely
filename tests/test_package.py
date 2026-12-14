@@ -47,6 +47,24 @@ class PackageTest(unittest.TestCase):
         self.assertIn("Agent runbook — follow exactly", md)
         self.assertIn('"tool": "decidely"', md)
 
+    def test_no_stack_specific_examples(self):
+        # Keep the public package usable with any computer and agent:
+        # examples and placeholders must stay fictional and platform-neutral.
+        banned = [
+            "Her" + "mes", "Mor" + "ty", "Fl" + "int", "A" + "770",
+            "mem" + "0", "Quest" + " 2", "slot" + " 1", "slot" + " 4",
+            "gitr" + "3kt", "Hind" + "sight", "zw" + "ord",
+            "llama" + ".cpp", "Cloudflare" + " Pages", "Open" + "Claw",
+            "Claude" + " Code",
+        ]
+        for path in ROOT.rglob("*"):
+            if path.name == pathlib.Path(__file__).name:
+                continue
+            if path.is_file() and path.suffix in {".md", ".html", ".mjs", ".py"}:
+                text = path.read_text(encoding="utf-8", errors="ignore")
+                for term in banned:
+                    self.assertNotIn(term, text, f"{term} in {path}")
+
     def test_no_real_name_or_secrets(self):
         # Public package: public identity only, no credential-shaped strings.
         for path in ROOT.rglob("*"):

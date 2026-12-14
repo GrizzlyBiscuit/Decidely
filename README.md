@@ -16,11 +16,17 @@ Decidely is a small, agent-agnostic skill/tool that turns that pile into a **dec
 
 ## Install as a skill
 
-Copy `SKILL.md` (and keep `starter.html` + `templates/` reachable) into your agent's skills directory. Examples:
+Copy this folder (or at least `SKILL.md`, `starter.html`, and `templates/`) wherever your agent loads reusable skills or instructions from, keeping the relative layout intact:
 
-- **Claude Code / Agent Skills**: `~/.claude/skills/decidely/SKILL.md`
-- **Hermes / OpenClaw-style**: your custom-skills folder, as `decidely/SKILL.md`
+- **Agent supports skills:** install it as a `decidely` skill using that agent's normal skill location and format.
+- **Agent supports project instructions:** point it at `SKILL.md` from your instruction file.
 - **No skill system?** Just paste `decidely-request.md` into a fresh chat — the runbook is self-contained.
+
+## Compatibility
+
+- **Computer:** any modern Windows, macOS, Linux, or mobile browser. The starter and deck are single HTML files with no build step, server, account, or network dependency.
+- **Agent:** any assistant that can read Markdown and research links. Filesystem access helps it save the deck; code-inspection tools help with repositories, but neither is required for the basic flow. If an agent cannot browse or inspect code, it should say so on the affected cards instead of guessing.
+- **Data:** form inputs stay in the browser until you download or copy the generated Markdown. Deck picks use browser local storage when available; the download-answers button is the fallback.
 
 Then say *"decidely"* (the agent hands you the starter), or hand it a filled request, or just drop links and ask it to deck them.
 

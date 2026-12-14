@@ -30,53 +30,53 @@
    actions: 3–4 real choices, each {label, desc}.
    ============================================================ */
 const REPORT = {
-  "title": "Agent memory + RE tools \u2014 shortlist",
-  "date": "2026-12-14",
-  "summary": "Hindsight is the mem0-replacement pilot; zword is the highest-novelty try. Both sandboxed first, nothing installed in this pass.",
+  "title": "Example shortlist — tools to evaluate",
+  "date": "2026-01-01",
+  "summary": "Illustrative example only: Example Notes is worth a sandboxed pilot; Example Sync needs a closer look at export and restore before it replaces anything.",
   "items": [
     {
-      "name": "Hindsight",
-      "url": "https://github.com/hindsightai/hindsight",
-      "verdict": "TRY \u2014 sandboxed pilot",
-      "what": "Python agent-memory server: retain/recall/reflect over isolated banks, Postgres+pgvector, consolidation into observations, MCP per bank.",
-      "diff": "Direct mem0 replacement; Hermes ships a native provider and a fully-local llama.cpp path. Episodic layer under plain-Markdown memory, never a replacement for it.",
-      "risks": "Every retain is an LLM extraction (slot-4 contention); auto-retain defaults can ingest secrets; 9GB image.",
-      "recommendation": "Pilot with auto-retain OFF, seed synthetic data, run the held recall test against plain files. Only if it beats files does it go near the real agent.",
+      "name": "Example Notes",
+      "url": "https://example.com/example-notes",
+      "verdict": "TRY — sandboxed pilot",
+      "what": "Illustrative example of a note-taking tool that stores notes as plain Markdown files and works offline.",
+      "diff": "Overlaps the current notes app, but complements the existing Markdown files if import and export preserve folders, links, and attachments.",
+      "risks": "Import quality, attachment handling, mobile sync, and long-term maintenance need checking before any migration.",
+      "recommendation": "Pilot it on copies of a small note set. Test search, export, and reopening the exported files in another editor before deciding.",
       "actions": [
         {
           "label": "Pilot sandboxed",
-          "desc": "Isolated instance, auto-retain off, recall test vs plain files."
+          "desc": "Use copied notes only; test import, search, and export."
         },
         {
           "label": "Watch",
-          "desc": "Re-check after next release; no action now."
+          "desc": "Re-check after the next release; keep the current workflow."
         },
         {
           "label": "Skip",
-          "desc": "Plain files win; close the mem0-replacement question."
+          "desc": "Stay with the current notes app and Markdown files."
         }
       ]
     },
     {
-      "name": "zword",
-      "url": "https://github.com/sai2fast/zword",
-      "verdict": "TRY \u2014 highest novelty",
-      "what": "Rust reverse-engineering engine: CLI + MCP + GUI, whole-binary discovery, typed C pseudocode, binary diff, compact paged answers for agents.",
-      "diff": "Nothing in the stack does this. CPU-only, so no GPU contention. Fits Quest 2 firmware, printer firmware, and binary diffs; MCP-native vs a GUI disassembler.",
-      "risks": "One week public, one author, untrusted-binary parsing surface; emulate/debug features execute code \u2014 keep them off.",
-      "recommendation": "Sandbox the CLI on a known binary first and verify output against source; then scoped MCP with core tools only.",
+      "name": "Example Sync",
+      "url": "https://example.com/example-sync",
+      "verdict": "WATCH — verify restore first",
+      "what": "Illustrative example of a file-sync and backup tool for a laptop and a small home server.",
+      "diff": "Could complement the home server by automating copies, but it should not replace an existing backup until restore behavior is proven.",
+      "risks": "Conflict handling, deleted-file retention, encryption-key recovery, and whether backups remain readable without the tool.",
+      "recommendation": "Read the restore documentation first. If it looks sound, trial it with disposable files and perform a full restore test.",
       "actions": [
         {
-          "label": "Sandbox trial",
-          "desc": "Known binary, verify vs source, no emulate/debug."
+          "label": "Trial with disposable files",
+          "desc": "Test sync, deletion, conflicts, and restore before trusting real files."
         },
         {
           "label": "Watch",
-          "desc": "Let it bake; re-check in a month."
+          "desc": "Wait for clearer restore documentation or a later release."
         },
         {
           "label": "Skip",
-          "desc": "Too young; stay with current RE tooling."
+          "desc": "Keep the current backup approach."
         }
       ]
     }

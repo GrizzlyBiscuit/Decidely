@@ -42,17 +42,17 @@
   <section class="card">
     <h2>Your links</h2>
     <label for="title">Deck title <span class="hint">(optional)</span></label>
-    <input id="title" type="text" placeholder="e.g. Agent memory tools — July shortlist">
+    <input id="title" type="text" placeholder="e.g. Tools to evaluate — July shortlist">
 
     <label>URLs</label>
     <div id="urls"></div>
     <button id="add" type="button">+ Add another link</button>
 
     <label for="stack">What you already run <span class="hint">(your stack — the agent diffs every item against this)</span></label>
-    <textarea id="stack" placeholder="e.g. Hermes agent + local llama.cpp on dual Arc A770, plain-Markdown memory files, Cloudflare Pages site. Budget: free/open-source preferred."></textarea>
+    <textarea id="stack" placeholder="e.g. A laptop, a notes app, Markdown files, and a small home server. Prefer tools that work offline and export plain files. Budget: free or one-time purchase."></textarea>
 
     <label for="notes">Notes &amp; special instructions for the agent</label>
-    <textarea id="notes" placeholder="e.g. Most of these I'm very interested in. Flag anything that needs paid tiers. Don't install anything — inspect only."></textarea>
+    <textarea id="notes" placeholder="e.g. I am interested in most of these. Flag anything that needs a paid tier. Do not install anything — inspect only."></textarea>
 
     <label>For each item, I want</label>
     <div class="checks" id="checks">
@@ -140,7 +140,7 @@ const urlsEl = document.getElementById('urls');
 function addRow(url, why){
   const row = document.createElement('div');
   row.className = 'url-row';
-  row.innerHTML = '<input type="url" class="url" placeholder="https://github.com/owner/repo">' +
+  row.innerHTML = '<input type="url" class="url" placeholder="https://example.com/tool-article-or-repo">' +
                   '<input type="text" class="why" placeholder="Why this one? / question (optional)">' +
                   '<button type="button" class="remove" title="Remove">✕</button>';
   if(url) row.querySelector('.url').value = url;
