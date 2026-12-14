@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decidely</title>
+<style>
+  :root{--bg:#101014;--card:#1a1a21;--line:#33333f;--text:#f2f2f5;--muted:#a7a7b5;--accent:#ffb454;--accent2:#7ee0a3}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--text);line-height:1.55}
+  main{max-width:920px;margin:auto;padding:28px 20px 64px}
+  a{color:var(--accent)} .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin:18px 0}
+  .verdict{font-size:.68em;background:#3a2400;color:var(--accent);padding:4px 10px;border-radius:20px;vertical-align:middle;white-space:nowrap}
+  h3{color:var(--accent);margin:16px 0 4px} .muted{color:var(--muted)}
+  input[type=text],#search{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0c0c10;color:var(--text);font:inherit}
+  .pick{background:#22222b;padding:16px;border-radius:12px;display:grid;gap:10px;margin-top:16px}
+  .pick label{display:block;cursor:pointer} .pick .desc{color:var(--muted);font-size:.92rem;margin-left:24px}
+  button{padding:13px 20px;border-radius:11px;border:0;background:var(--accent);color:#1a1200;font-weight:750;cursor:pointer;font-size:1rem}
+  button.secondary{background:#26262f;color:var(--text);border:1px solid var(--line)}
+  .bar{position:sticky;bottom:0;background:rgba(16,16,20,.94);padding:14px 0;display:flex;gap:10px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--line)}
+  #status{color:var(--accent2)} table{width:100%;border-collapse:collapse} td,th{border-bottom:1px solid var(--line);padding:8px;text-align:left}
+</style>
+</head>
+<body>
+<main id="app"></main>
+
+<script>
+/* ============================================================
+   AGENT: replace the REPORT object below with the real deck.
+   One item per link the user provided. Keep every field.
+   actions: 3–4 real choices, each {label, desc}.
+   ============================================================ */
+const REPORT = {
+  "title": "Agent memory + RE tools \u2014 shortlist",
+  "date": "2026-12-14",
+  "summary": "Hindsight is the mem0-replacement pilot; zword is the highest-novelty try. Both sandboxed first, nothing installed in this pass.",
+  "items": [
+    {
+      "name": "Hindsight",
+      "url": "https://github.com/hindsightai/hindsight",
+      "verdict": "TRY \u2014 sandboxed pilot",
+      "what": "Python agent-memory server: retain/recall/reflect over isolated banks, Postgres+pgvector, consolidation into observations, MCP per bank.",
+      "diff": "Direct mem0 replacement; Hermes ships a native provider and a fully-local llama.cpp path. Episodic layer under plain-Markdown memory, never a replacement for it.",
+      "risks": "Every retain is an LLM extraction (slot-4 contention); auto-retain defaults can ingest secrets; 9GB image.",
+      "recommendation": "Pilot with auto-retain OFF, seed synthetic data, run the held recall test against plain files. Only if it beats files does it go near the real agent.",
+      "actions": [
+        {
+          "label": "Pilot sandboxed",
+          "desc": "Isolated instance, auto-retain off, recall test vs plain files."
+        },
+        {
+          "label": "Watch",
+          "desc": "Re-check after next release; no action now."
+        },
+        {
+          "label": "Skip",
+          "desc": "Plain files win; close the mem0-replacement question."
+        }
+      ]
+    },
+    {
+      "name": "zword",
+      "url": "https://github.com/sai2fast/zword",
+      "verdict": "TRY \u2014 highest novelty",
+      "what": "Rust reverse-engineering engine: CLI + MCP + GUI, whole-binary discovery, typed C pseudocode, binary diff, compact paged answers for agents.",
+      "diff": "Nothing in the stack does this. CPU-only, so no GPU contention. Fits Quest 2 firmware, printer firmware, and binary diffs; MCP-native vs a GUI disassembler.",
+      "risks": "One week public, one author, untrusted-binary parsing surface; emulate/debug features execute code \u2014 keep them off.",
+      "recommendation": "Sandbox the CLI on a known binary first and verify output against source; then scoped MCP with core tools only.",
+      "actions": [
+        {
+          "label": "Sandbox trial",
+          "desc": "Known binary, verify vs source, no emulate/debug."
+        },
+        {
+          "label": "Watch",
+          "desc": "Let it bake; re-check in a month."
+        },
+        {
+          "label": "Skip",
+          "desc": "Too young; stay with current RE tooling."
+        }
+      ]
+    }
+  ]
+};
+
+/* CORE START — pure logic, unit-tested in tests/run_js_tests.mjs */
+function buildAnswersMarkdown(report, picks){
+  const lines = ['# My Decidely answers — ' + report.title, ''];
+  report.items.forEach((item, i) => {
+    const p = picks[i] || {};
+    lines.push('## ' + (i+1) + '. ' + item.name);
+    lines.push('- Link: ' + item.url);
+    lines.push('- Agent verdict: ' + item.verdict);
+    lines.push('- My pick: ' + (p.choice || 'UNANSWERED'));
+    if(p.writein) lines.push('- Conditions / write-in: ' + p.writein);
+    lines.push('');
+  });
+  lines.push('Execute only the actions I picked, honoring my conditions. Confirm before anything destructive, paid, public, or contacting outside people.');
+  return lines.join('\n');
+}
+function countAnswered(report, picks){
+  return report.items.filter((_, i) => picks[i] && picks[i].choice).length;
+}
+/* CORE END */
+
+const KEY = 'decidely:' + REPORT.title + ':' + REPORT.date;
+let picks = {};
+try { picks = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch(e){ picks = {}; }
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(picks)); } catch(e){} }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+const app = document.getElementById('app');
+document.title = REPORT.title;
+let html = '<p>🃏 <strong>Decidely</strong> · ' + esc(REPORT.date) + '</p><h1>' + esc(REPORT.title) + '</h1><p>' + esc(REPORT.summary) + '</p>';
+html += '<input id="search" type="text" placeholder="Filter cards…">';
+html += '<table><tr><th>Item</th><th>Verdict</th></tr>' +
+  REPORT.items.map(it => '<tr><td>' + esc(it.name) + '</td><td>' + esc(it.verdict) + '</td></tr>').join('') + '</table>';
+
+REPORT.items.forEach((item, i) => {
+  html += '<section class="card" data-name="' + esc(item.name.toLowerCase()) + '">';
+  html += '<h2>' + (i+1) + '. ' + esc(item.name) + ' <span class="verdict">' + esc(item.verdict) + '</span></h2>';
+  html += '<p><a href="' + esc(item.url) + '">' + esc(item.url) + '</a></p>';
+  html += '<h3>What it is</h3><p>' + esc(item.what) + '</p>';
+  html += '<h3>Diff vs your stack</h3><p>' + esc(item.diff) + '</p>';
+  html += '<h3>Risks</h3><p>' + esc(item.risks) + '</p>';
+  html += '<h3>Recommendation</h3><p>' + esc(item.recommendation) + '</p>';
+  html += '<div class="pick"><strong>Your call</strong>';
+  item.actions.forEach(a => {
+    const checked = picks[i] && picks[i].choice === a.label ? ' checked' : '';
+    html += '<div><label><input type="radio" name="pick-' + i + '" value="' + esc(a.label) + '"' + checked + '> ' + esc(a.label) + '</label>' +
+            '<div class="desc">' + esc(a.desc) + '</div></div>';
+  });
+  html += '<input type="text" class="writein" data-i="' + i + '" placeholder="Write-in / conditions (optional)" value="' + esc((picks[i] && picks[i].writein) || '') + '">';
+  html += '</div></section>';
+});
+html += '<div class="bar"><button id="copy">Copy my answers</button>' +
+        '<button id="download" class="secondary">Download answers (.md)</button>' +
+        '<span id="progress"></span><span id="status"></span></div>';
+app.innerHTML = html;
+
+function refreshProgress(){
+  document.getElementById('progress').textContent =
+    countAnswered(REPORT, picks) + ' / ' + REPORT.items.length + ' answered';
+}
+REPORT.items.forEach((item, i) => {
+  document.querySelectorAll('input[name="pick-' + i + '"]').forEach(r => {
+    r.onchange = () => { picks[i] = Object.assign({}, picks[i], { choice: r.value }); save(); refreshProgress(); };
+  });
+});
+document.querySelectorAll('.writein').forEach(w => {
+  w.oninput = () => { const i = w.dataset.i; picks[i] = Object.assign({}, picks[i], { writein: w.value }); save(); };
+});
+document.getElementById('search').oninput = e => {
+  const q = e.target.value.toLowerCase();
+  document.querySelectorAll('.card').forEach(c => {
+    c.style.display = c.dataset.name.includes(q) || c.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+};
+document.getElementById('copy').onclick = async () => {
+  const md = buildAnswersMarkdown(REPORT, picks);
+  const unanswered = REPORT.items.length - countAnswered(REPORT, picks);
+  try {
+    await navigator.clipboard.writeText(md);
+    document.getElementById('status').textContent =
+      'Copied — paste back to your agent.' + (unanswered ? ' (' + unanswered + ' unanswered, marked UNANSWERED)' : '');
+  } catch(e){
+    document.getElementById('status').textContent = 'Clipboard blocked — use Download answers instead.';
+  }
+};
+document.getElementById('download').onclick = () => {
+  const blob = new Blob([buildAnswersMarkdown(REPORT, picks)], { type:'text/markdown' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'decidely-answers.md'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+};
+refreshProgress();
+</script>
+</body>
+</html>

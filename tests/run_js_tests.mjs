@@ -1,0 +1,99 @@
+// Decidely JS tests — extracts the pure-logic CORE block from each HTML
+// file and exercises it directly. Run: node tests/run_js_tests.mjs
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import assert from 'node:assert';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+function loadCore(relPath) {
+  const html = readFileSync(join(root, relPath), 'utf8');
+  const m = html.match(/\/\* CORE START[\s\S]*?\*\/([\s\S]*?)\/\* CORE END \*\//);
+  assert.ok(m, relPath + ' has a CORE block');
+  return new Function(m[1] + '; return { normalizeUrl, collectItems, buildRunbookMarkdown, buildAnswersMarkdown, countAnswered };')();
+}
+
+// starter.html core (report-only fns will be undefined there, and vice versa)
+const starter = (() => {
+  const html = readFileSync(join(root, 'starter.html'), 'utf8');
+  const m = html.match(/\/\* CORE START[\s\S]*?\*\/([\s\S]*?)\/\* CORE END \*\//);
+  assert.ok(m, 'starter.html has a CORE block');
+  return new Function(m[1] + '; return { normalizeUrl, collectItems, buildRunbookMarkdown };')();
+})();
+const report = (() => {
+  const html = readFileSync(join(root, 'templates/report.html'), 'utf8');
+  const m = html.match(/\/\* CORE START[\s\S]*?\*\/([\s\S]*?)\/\* CORE END \*\//);
+  assert.ok(m, 'templates/report.html has a CORE block');
+  return new Function(m[1] + '; return { buildAnswersMarkdown, countAnswered };')();
+})();
+
+let passed = 0;
+function check(name, fn) { fn(); passed++; console.log('ok -', name); }
+
+check('normalizeUrl accepts http(s), rejects junk and other schemes', () => {
+  assert.equal(starter.normalizeUrl(' https://github.com/a/b '), 'https://github.com/a/b');
+  assert.equal(starter.normalizeUrl('not a url'), null);
+  assert.equal(starter.normalizeUrl('javascript:alert(1)'), null);
+  assert.equal(starter.normalizeUrl(''), null);
+});
+
+check('collectItems dedupes, skips blanks, reports invalid rows', () => {
+  const { items, errors } = starter.collectItems([
+    { url: 'https://github.com/a/b', why: 'memory?' },
+    { url: '', why: '' },
+    { url: 'https://github.com/a/b', why: 'dupe' },
+    { url: 'htp:/bad', why: '' },
+    { url: 'https://example.com', why: '' },
+  ]);
+  assert.equal(items.length, 2);
+  assert.equal(items[0].why, 'memory?');
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /Row 4/);
+});
+
+check('buildRunbookMarkdown carries inputs, runbook, and JSON', () => {
+  const md = starter.buildRunbookMarkdown({
+    title: 'Memory tools',
+    items: [{ url: 'https://github.com/a/b', why: 'replace mem0?' }],
+    stack: 'Hermes + plain Markdown files',
+    notes: 'Very interested. Inspect only.',
+    wants: ['description', 'inspect-code', 'diff-stack', 'actions'],
+  });
+  assert.match(md, /^# Memory tools/m);
+  assert.match(md, /1\. https:\/\/github\.com\/a\/b — replace mem0\?/);
+  assert.match(md, /Hermes \+ plain Markdown files/);
+  assert.match(md, /Very interested\. Inspect only\./);
+  assert.match(md, /Agent runbook — follow exactly/);
+  assert.match(md, /Do NOT execute untrusted code/);
+  assert.match(md, /Copy my answers/);
+  const json = JSON.parse(md.match(/```json\n([\s\S]*?)\n```/)[1]);
+  assert.equal(json.tool, 'decidely');
+  assert.equal(json.items[0].url, 'https://github.com/a/b');
+  assert.deepEqual(json.wants, ['description', 'inspect-code', 'diff-stack', 'actions']);
+});
+
+check('buildRunbookMarkdown defaults title/stack/notes/wants', () => {
+  const md = starter.buildRunbookMarkdown({ title: '', items: [{ url: 'https://x.dev', why: '' }], stack: '', notes: '', wants: [] });
+  assert.match(md, /^# Decidely request/m);
+  assert.match(md, /not provided — ask me/);
+  assert.match(md, /- actions/);
+});
+
+check('buildAnswersMarkdown lists picks, write-ins, UNANSWERED', () => {
+  const deck = {
+    title: 'Test deck',
+    items: [
+      { name: 'A', url: 'https://a.dev', verdict: 'TRY' },
+      { name: 'B', url: 'https://b.dev', verdict: 'SKIP' },
+    ],
+  };
+  const md = report.buildAnswersMarkdown(deck, { 0: { choice: 'Pilot it sandboxed', writein: 'no cloud' } });
+  assert.match(md, /## 1\. A/);
+  assert.match(md, /My pick: Pilot it sandboxed/);
+  assert.match(md, /Conditions \/ write-in: no cloud/);
+  assert.match(md, /## 2\. B[\s\S]*My pick: UNANSWERED/);
+  assert.equal(report.countAnswered(deck, { 0: { choice: 'x' }, 1: {} }), 1);
+});
+
+console.log('\n' + passed + ' JS checks passed');
