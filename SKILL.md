@@ -1,6 +1,6 @@
 ---
 name: decidely
-description: Turn a list of links (repos, tools, articles, products) into a decision deck — one researched card per item with a verdict, a diff against the user's existing stack, and multiple-choice actions the user picks from. Use when the user shares several links and wants them evaluated, compared, or triaged; when they say "decidely", "deck these", or hand you a decidely-request.md; or when they ask what to do about a pile of tools/repos.
+description: Turn a list of links (repos, tools, articles, products) into a decision deck — one researched card per item with a verdict, a diff against the user's existing stack, and multiple-choice actions the user picks from. Use when the user shares several links and wants them evaluated, compared, or triaged; when they say "/decidely", "decidely", "deck these", or hand you a decidely-request.md; or when they ask what to do about a pile of tools/repos.
 ---
 
 # Decidely
